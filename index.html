@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Voidwake</title>
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+
+html, body { width: 100%; height: 100%; height: 100dvh; }
+#vw-fs {
+	position: fixed; left: 8px; bottom: 8px; z-index: 5;
+	width: 44px; height: 44px; border-radius: 8px;
+	border: 1px solid rgba(110,180,210,0.7); background: rgba(6,14,22,0.75);
+	color: #bfe6f5; font: 600 22px/42px Arial, sans-serif; text-align: center;
+	padding: 0; touch-action: manipulation;
+}
+#vw-rotate, #vw-note {
+	position: fixed; z-index: 6; display: none;
+	font-family: 'Noto Sans', Arial, sans-serif; color: #dbeef7; text-align: center;
+}
+#vw-rotate {
+	inset: 0; background: rgba(2,6,10,0.92);
+	flex-direction: column; justify-content: center; align-items: center; gap: 18px; padding: 24px;
+}
+#vw-rotate .big { font-size: 22px; }
+#vw-rotate button {
+	font-size: 18px; padding: 12px 22px; border-radius: 8px;
+	border: 1px solid #f0a030; background: #2a1606; color: #ffc070;
+}
+#vw-rotate .later { border-color: #557080; background: transparent; color: #9fb8c6; font-size: 15px; }
+#vw-note {
+	left: 60px; bottom: 10px; max-width: 360px; padding: 10px 12px; border-radius: 8px;
+	background: rgba(40,20,6,0.95); border: 1px solid #f0a030; font-size: 14px; text-align: left;
+}
+#vw-snd {
+	position: fixed; left: 60px; bottom: 8px; z-index: 5; display: none;
+	height: 44px; padding: 0 14px; border-radius: 8px;
+	border: 1px solid #f0a030; background: rgba(40,20,6,0.9);
+	color: #ffc070; font: 600 15px/42px Arial, sans-serif; touch-action: manipulation;
+}
+#vw-refull { position: fixed; left: 50%; top: 6px; transform: translateX(-50%); z-index: 60; display: none;
+	font: 600 15px system-ui, sans-serif; padding: 9px 18px; border-radius: 20px; border: 1px solid #4fd8ff;
+	background: rgba(6, 22, 34, 0.92); color: #bff0ff; box-shadow: 0 0 14px rgba(79, 216, 255, 0.35); }
+#vw-crash {
+	position: fixed; inset: 0; z-index: 9; display: none; background: rgba(4,8,12,0.94);
+	color: #dbeef7; font: 15px/1.4 Arial, sans-serif; padding: 24px; box-sizing: border-box;
+	flex-direction: column; justify-content: center; align-items: center; gap: 14px; text-align: center;
+}
+#vw-crash pre { max-width: 92vw; max-height: 40vh; overflow: auto; white-space: pre-wrap; text-align: left;
+	font: 12px/1.35 monospace; color: #ffc070; background: rgba(40,20,6,0.9); padding: 10px; border-radius: 8px; }
+#vw-crash button { font-size: 17px; padding: 10px 22px; border-radius: 8px; border: 1px solid #f0a030; background: #2a1606; color: #ffc070; }
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<button id="vw-fs" title="Full screen" aria-label="Full screen">&#x26F6;</button>
+		<button id="vw-snd">Tap for sound</button>
+		<button id="vw-refull">Tap anywhere for full screen</button>
+		<div id="vw-note"></div>
+		<div id="vw-crash"><div class="big" style="font-size:20px">The game stopped</div><div>A screenshot of this box tells the studio exactly what went wrong.</div><pre id="vw-crash-msg"></pre><button id="vw-crash-reload">Restart the game</button></div>
+		<div id="vw-rotate">
+			<div class="big">Turn your phone sideways to play</div>
+			<button id="vw-rotate-fs">Go full screen</button>
+			<button id="vw-rotate-later" class="later">Keep playing like this</button>
+		</div>
+		<script>
+(function () {
+	// Full screen + sideways lock for phones (Anthony, Dec 17: part of the screen was cut off).
+	const fsBtn = document.getElementById('vw-fs');
+	const note = document.getElementById('vw-note');
+	const rotate = document.getElementById('vw-rotate');
+	let rotateDismissed = false;
+	function isFull() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+	function showNote(text) {
+		note.textContent = text;
+		note.style.display = 'block';
+		clearTimeout(showNote.t);
+		showNote.t = setTimeout(() => { note.style.display = 'none'; }, 7000);
+	}
+	function lockSideways() {
+		try {
+			if (screen.orientation && screen.orientation.lock) {
+				screen.orientation.lock('landscape').catch(() => {});
+			}
+		} catch (e) { /* not supported here */ }
+	}
+	function goFull() {
+		const el = document.documentElement;
+		const req = el.requestFullscreen || el.webkitRequestFullscreen;
+		if (!req) {
+			showNote("This view can't go full screen. Turn the phone sideways, or open this page in your phone's own browser and tap this button again.");
+			return;
+		}
+		let p;
+		try { p = req.call(el, { navigationUI: 'hide' }); } catch (e) { p = Promise.reject(e); }
+		Promise.resolve(p).then(lockSideways).catch(() => {
+			showNote("This view won't allow full screen. Turn the phone sideways, or open this page in your phone's own browser and tap this button again.");
+		});
+	}
+	function exitFull() {
+		const ex = document.exitFullscreen || document.webkitExitFullscreen;
+		if (ex) { ex.call(document); }
+	}
+	function refresh() {
+		fsBtn.innerHTML = isFull() ? '&#x2715;' : '&#x26F6;';
+		fsBtn.title = isFull() ? 'Leave full screen' : 'Full screen';
+		const portrait = window.innerHeight > window.innerWidth * 1.05;
+		rotate.style.display = (portrait && !rotateDismissed) ? 'flex' : 'none';
+	}
+	// Dec 23 (Anthony: a phone call took him out of full screen mid-battle and the only button was
+	// on the title screen): if full screen is lost while you wanted it (a call, a notification, an
+	// app switch), a pill shows and your next tap anywhere puts full screen back. Leaving full screen
+	// with a Full screen button never comes back by itself. Settings can turn the tap-back off.
+	window.vwWantFull = window.vwWantFull || false;
+	if (window.vwAutoFull === undefined) { window.vwAutoFull = true; }
+	const refull = document.getElementById('vw-refull');
+	let hiddenAt = 0, shownAt = 0, lostAt = 0, armed = false, tapBack = false;
+	function lost() { return window.vwWantFull && !isFull(); }
+	function onTapBack(e) {
+		if (!armed) { return; }
+		disarm();
+		if (lost()) { goFull(); }
+	}
+	function arm() {
+		if (armed) { return; }
+		armed = true;
+		document.addEventListener('pointerup', onTapBack, true);
+		document.addEventListener('touchend', onTapBack, true);
+		document.addEventListener('click', onTapBack, true);
+	}
+	function disarm() {
+		armed = false;
+		document.removeEventListener('pointerup', onTapBack, true);
+		document.removeEventListener('touchend', onTapBack, true);
+		document.removeEventListener('click', onTapBack, true);
+	}
+	function refullCheck() {
+		const show = lost() && window.vwGameUp;
+		if (!show) { tapBack = false; }
+		const anyTap = show && tapBack && window.vwAutoFull;
+		// a plain swipe out shows the pill for a few seconds only
+		refull.style.display = (anyTap || (show && Date.now() - lostAt < 6000)) ? 'block' : 'none';
+		refull.textContent = anyTap ? 'Tap anywhere for full screen' : 'Full screen';
+		if (anyTap) { arm(); } else { disarm(); }
+	}
+	refull.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); disarm(); goFull(); });
+	document.addEventListener('visibilitychange', () => {
+		if (document.hidden) { hiddenAt = Date.now(); } else { shownAt = Date.now(); if (lost()) { tapBack = true; } setTimeout(refullCheck, 250); }
+	});
+	function onFullChange() {
+		if (isFull()) { window.vwWantFull = true; refullCheck(); return; }
+		const now = Date.now();
+		lostAt = now;
+		// lost to a call or an app switch: the next tap anywhere brings it back; a plain swipe out
+		// (Android back) only shows the pill, so you can stay out if you meant to
+		if (document.hidden || now - hiddenAt < 3000 || now - shownAt < 3000) { tapBack = true; }
+		refullCheck();
+	}
+	document.addEventListener('fullscreenchange', onFullChange);
+	document.addEventListener('webkitfullscreenchange', onFullChange);
+	setInterval(refullCheck, 1500);
+	const _goFull = goFull;
+	goFull = function () { window.vwWantFull = true; _goFull(); };
+	const _exitFull = exitFull;
+	exitFull = function () { window.vwWantFull = false; disarm(); _exitFull(); refullCheck(); };
+	fsBtn.addEventListener('click', (e) => { e.preventDefault(); isFull() ? exitFull() : goFull(); });
+	document.getElementById('vw-rotate-fs').addEventListener('click', () => { rotateDismissed = true; goFull(); refresh(); });
+	document.getElementById('vw-rotate-later').addEventListener('click', () => { rotateDismissed = true; refresh(); });
+	document.addEventListener('fullscreenchange', refresh);
+	document.addEventListener('webkitfullscreenchange', refresh);
+	window.addEventListener('resize', refresh);
+	window.addEventListener('orientationchange', refresh);
+	refresh();
+}());
+		</script>
+		<script>
+// Sound unlock (Anthony, Dec 17: "I dont hear anything"). Phone browsers keep audio paused until a
+// real tap. Godot asks on touch start, which Android Chrome doesn't count as a tap, so the game
+// stayed silent. Track every audio context and resume it on tap release, click or key.
+(function () {
+	const Ctx = window.AudioContext || window.webkitAudioContext;
+	if (!Ctx) { return; }
+	const all = [];
+	window.__vwCtxs = all;
+	function Tracked(opts) {
+		const c = opts ? new Ctx(opts) : new Ctx();
+		all.push(c);
+		c.addEventListener && c.addEventListener('statechange', refresh);
+		setTimeout(refresh, 1500);
+		return c;
+	}
+	Tracked.prototype = Ctx.prototype;
+	window.AudioContext = Tracked;
+	if (window.webkitAudioContext) { window.webkitAudioContext = Tracked; }
+	const btn = document.getElementById('vw-snd');
+	function asleep() { return all.some(function (c) { return c.state === 'suspended'; }); }
+	function refresh() { btn.style.display = asleep() ? 'block' : 'none'; }
+	function wake() {
+		all.forEach(function (c) {
+			if (c.state !== 'running' && c.state !== 'closed') {
+				try {
+					c.resume().then(refresh, refresh);
+					// a silent blip makes some phones open the output
+					const b = c.createBuffer(1, 1, 22050);
+					const src = c.createBufferSource();
+					src.buffer = b; src.connect(c.destination); src.start(0);
+				} catch (e) { /* ignore */ }
+			}
+		});
+	}
+	['pointerup', 'touchend', 'click', 'keydown', 'mouseup'].forEach(function (ev) {
+		document.addEventListener(ev, wake, true);
+	});
+	btn.addEventListener('click', function (e) { e.preventDefault(); wake(); });
+	document.addEventListener('visibilitychange', function () { if (!document.hidden) { setTimeout(refresh, 300); } });
+}());
+		</script>
+		<script>
+// Crash catcher (Dec 21): if the engine stops, stop the sound (a looping hum kept playing over a
+// frozen screen) and show the error so a screenshot says what happened.
+(function () {
+	const recent = [];
+	window.__vwLog = function (line) { recent.push(String(line)); if (recent.length > 8) { recent.shift(); } };
+	let shown = false;
+	function fatal(msg) {
+		if (shown) { return; }
+		shown = true;
+		(window.__vwCtxs || []).forEach(function (c) { try { c.suspend(); } catch (e) { /* ignore */ } });
+		const extra = (window.__vwAudioErr || []).slice(-3);
+		document.getElementById('vw-crash-msg').textContent = String(msg) + (recent.length ? '\n\nLast engine lines:\n' + recent.join('\n') : '') + (extra.length ? '\n\nSound errors:\n' + extra.join('\n') : '') + '\n\n' + navigator.userAgent;
+		document.getElementById('vw-crash').style.display = 'flex';
+	}
+	window.__vwFatal = fatal;
+	function looksFatal(m) { return /RuntimeError|Aborted|unreachable|out of bounds|Out of memory|memory access|wasm/i.test(m); }
+	window.addEventListener('error', function (e) {
+		const m = (e && (e.message || (e.error && e.error.message))) || '';
+		if (looksFatal(m)) { fatal(m + (e.error && e.error.stack ? '\n' + e.error.stack.split('\n').slice(0, 14).join('\n') : '')); }
+	});
+	window.addEventListener('unhandledrejection', function (e) {
+		const m = String((e && e.reason && (e.reason.message || e.reason)) || '');
+		if (looksFatal(m)) { fatal(m); }
+	});
+	document.getElementById('vw-crash-reload').addEventListener('click', function () { location.reload(); });
+}());
+		</script>
+		<script>
+		// Public site (GitHub Pages): no Claude around the page, so no studio messages and no
+		// owner tools. The game reads window.vwHost and hides both.
+		window.vwHost = "site";
+		window.vwOwner = "no";
+		window.vwFeedbackState = "";
+		window.vwFeedbackCan = function () { return false; };
+		window.vwFeedback = function () { window.vwFeedbackState = "error:not available on this site"; };
+		</script>
+		<script src="siteload.js"></script>
+		<script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":114156960,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occured');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				navigator.serviceWorker.getRegistration().then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			}).then(() => {
+				window.location.reload();
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onPrintError': function () { const a = Array.prototype.slice.call(arguments).join(' '); console.error(a); if (window.__vwLog) { window.__vwLog(a); } },
+			'onExit': function (code) { if (code !== 0 && window.__vwFatal) { window.__vwFatal('The engine closed (code ' + code + ')'); } },
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
