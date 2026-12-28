@@ -1,17 +1,10 @@
-// Voidwake web loader for the public site (GitHub Pages), Dec 26.
-// The engine (index.wasm) and game data (index.pck) are stored gzipped as plain binary parts
-// (each well under GitHub's 100 MB file limit). This rebuilds them in the browser when the
-// Godot loader asks for them, shows download progress, and keeps a copy of the unpacked files
-// on the device so the next visit skips the download when nothing changed.
 (function () {
 	const realFetch = window.fetch.bind(window);
 	const MAP = {
 		'index.wasm': { src: 'engine.wasm.gz.bin', type: 'application/wasm', key: 'engine-4.3-stable', size: 7997635 },
-		// game data is split into parts so each file stays under the host's size cap
 		'index.pck': { parts: 'game.pck.parts.txt', type: 'application/octet-stream' },
 	};
 	const CACHE = 'voidwake-site-files';
-	// ---- progress line under the splash ----
 	const prog = { got: 0, total: 0, files: {} };
 	function label() {
 		let el = document.getElementById('vw-load');
@@ -32,7 +25,6 @@
 		if (prog.total > prog.got) { show('Downloading game files: ' + mb(prog.got) + ' of ' + mb(prog.total) + ' MB'); }
 		else { show('Downloading game files: ' + mb(prog.got) + ' MB'); }
 	}
-	// read a response as text while counting bytes (falls back to plain text())
 	function readCounted(r) {
 		if (!r.body || !window.TextDecoder) { return r.text(); }
 		const reader = r.body.getReader();
@@ -49,7 +41,6 @@
 		}
 		return pump();
 	}
-	// read a response as bytes while counting them (falls back to plain blob())
 	function readBytes(r) {
 		if (!r.body) { return r.blob(); }
 		const reader = r.body.getReader();
@@ -75,7 +66,6 @@
 		const body = blob.stream().pipeThrough(new DecompressionStream('gzip'));
 		return new Response(body, { status: 200, headers: { 'Content-Type': type } });
 	}
-	// ---- on-phone copy (Cache Storage). Every step is optional: any error just means "download". ----
 	function cacheGet(key) {
 		try {
 			if (!window.caches) { return Promise.resolve(null); }
@@ -87,7 +77,6 @@
 		try {
 			if (!window.caches) { return; }
 			caches.open(CACHE).then(function (c) {
-				// drop older copies of the same file so the phone doesn't fill up
 				return c.keys().then(function (ks) {
 					return Promise.all(ks.filter(function (k) {
 						return k.url.indexOf('/vw/' + keepPrefix) >= 0 && k.url.indexOf('/vw/' + key) < 0;
@@ -106,7 +95,6 @@
 			return realFetch(base + m.parts, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (list) {
 				const lines = list.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 0; });
 				const ver = (lines.filter(function (x) { return x.indexOf('# v ') === 0; })[0] || '').slice(4);
-				// each line: file name, then its size in bytes (for the progress line)
 				const rows = lines.filter(function (x) { return x[0] !== '#'; }).map(function (x) { return x.split(/\s+/); });
 				const names = rows.map(function (x) { return x[0]; });
 				const key = 'pck-' + (ver || 'nover');

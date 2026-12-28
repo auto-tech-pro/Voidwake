@@ -1,14 +1,3 @@
-// Voidwake "pilots online" count (Dec 26, Anthony: "a small way and for others who play know how
-// many are online in game"). No server of ours and no account: each open game joins a free public
-// MQTT message server over a secure websocket and, every 20 s, sends one random id made fresh for
-// this visit. Each game counts the ids it heard in the last 50 s, plus itself.
-// - Only the random id is sent: no name, save, device or place.
-// - Everything received is untrusted: it must match a strict pattern, is only counted (never shown
-//   or run), the id list and the message rate are capped. Anyone could add fake ids, so the game
-//   uses the number for display only.
-// - No connection, a blocked page or no answer yet: window.vwPilots stays -1 and the game shows
-//   nothing. A hidden tab or a sleeping phone leaves the count (heartbeats stop).
-// The game reads window.vwPilots (-1 = unknown). The future game server can set the same value.
 (function () {
 	'use strict';
 	window.vwPilots = -1;
@@ -39,7 +28,6 @@
 	var backoff = 5000, msgs = 0, msgWin = 0, replyAt = 0, replyPending = false;
 	var enc = new TextEncoder(), dec = new TextDecoder();
 
-	// ---- tiny MQTT 3.1.1 client: CONNECT, SUBSCRIBE, PUBLISH (QoS 0), PINGREQ ----
 	function lenBytes(n) { var out = []; do { var b = n % 128; n = Math.floor(n / 128); if (n > 0) { b |= 128; } out.push(b); } while (n > 0); return out; }
 	function str(s) { var b = enc.encode(s); return [b.length >> 8, b.length & 255].concat(Array.prototype.slice.call(b)); }
 	function packet(type, body) { return new Uint8Array([type].concat(lenBytes(body.length), body)); }
@@ -66,8 +54,6 @@
 			nseen++;
 		}
 		seen[id] = Date.now();
-		// a new pilot asks who is here: answer a moment later. Several joins close together share
-		// one answer, and answers are at least 3 s apart, so fake joins can't make us chatter.
 		if (kind === 'j' && !replyPending) {
 			replyPending = true;
 			var wait = Math.max(300 + Math.random() * 2500, replyAt + 3000 - Date.now());
@@ -132,7 +118,6 @@
 	function start() {
 		clearTimeout(retryT);
 		if (ws || document.hidden) { return; }
-		// try every server at once; keep the first that answers, close the rest
 		var tries = [], won = false, left = BROKERS.length;
 		BROKERS.forEach(function (url) {
 			var s;
@@ -161,7 +146,6 @@
 		else { backoff = 5000; start(); }
 	});
 	window.addEventListener('pagehide', function () { stop(true); });
-	// start after the page has loaded, so it never competes with the game download
 	if (document.readyState === 'complete') { setTimeout(start, 3000); }
 	else { window.addEventListener('load', function () { setTimeout(start, 3000); }); }
 	window.vwPresenceDebug = function () { return { live: live, ids: nseen, me: me }; };

@@ -151,7 +151,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		</div>
 		<script>
 (function () {
-	// Full screen + sideways lock for phones (Anthony, Dec 17: part of the screen was cut off).
 	const fsBtn = document.getElementById('vw-fs');
 	const note = document.getElementById('vw-note');
 	const rotate = document.getElementById('vw-rotate');
@@ -193,10 +192,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		const portrait = window.innerHeight > window.innerWidth * 1.05;
 		rotate.style.display = (portrait && !rotateDismissed) ? 'flex' : 'none';
 	}
-	// Dec 23 (Anthony: a phone call took him out of full screen mid-battle and the only button was
-	// on the title screen): if full screen is lost while you wanted it (a call, a notification, an
-	// app switch), a pill shows and your next tap anywhere puts full screen back. Leaving full screen
-	// with a Full screen button never comes back by itself. Settings can turn the tap-back off.
 	window.vwWantFull = window.vwWantFull || false;
 	if (window.vwAutoFull === undefined) { window.vwAutoFull = true; }
 	const refull = document.getElementById('vw-refull');
@@ -224,7 +219,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		const show = lost() && window.vwGameUp;
 		if (!show) { tapBack = false; }
 		const anyTap = show && tapBack && window.vwAutoFull;
-		// a plain swipe out shows the pill for a few seconds only
 		refull.style.display = (anyTap || (show && Date.now() - lostAt < 6000)) ? 'block' : 'none';
 		refull.textContent = anyTap ? 'Tap anywhere for full screen' : 'Full screen';
 		if (anyTap) { arm(); } else { disarm(); }
@@ -237,8 +231,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		if (isFull()) { window.vwWantFull = true; refullCheck(); return; }
 		const now = Date.now();
 		lostAt = now;
-		// lost to a call or an app switch: the next tap anywhere brings it back; a plain swipe out
-		// (Android back) only shows the pill, so you can stay out if you meant to
 		if (document.hidden || now - hiddenAt < 3000 || now - shownAt < 3000) { tapBack = true; }
 		refullCheck();
 	}
@@ -260,9 +252,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 }());
 		</script>
 		<script>
-// Sound unlock (Anthony, Dec 17: "I dont hear anything"). Phone browsers keep audio paused until a
-// real tap. Godot asks on touch start, which Android Chrome doesn't count as a tap, so the game
-// stayed silent. Track every audio context and resume it on tap release, click or key.
 (function () {
 	const Ctx = window.AudioContext || window.webkitAudioContext;
 	if (!Ctx) { return; }
@@ -286,7 +275,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 			if (c.state !== 'running' && c.state !== 'closed') {
 				try {
 					c.resume().then(refresh, refresh);
-					// a silent blip makes some phones open the output
 					const b = c.createBuffer(1, 1, 22050);
 					const src = c.createBufferSource();
 					src.buffer = b; src.connect(c.destination); src.start(0);
@@ -302,8 +290,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 }());
 		</script>
 		<script>
-// Crash catcher (Dec 21): if the engine stops, stop the sound (a looping hum kept playing over a
-// frozen screen) and show the error so a screenshot says what happened.
 (function () {
 	const recent = [];
 	window.__vwLog = function (line) { recent.push(String(line)); if (recent.length > 8) { recent.shift(); } };
@@ -330,8 +316,6 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 }());
 		</script>
 		<script>
-		// Public site (GitHub Pages): no Claude around the page, so no studio messages and no
-		// owner tools. The game reads window.vwHost and hides both.
 		window.vwHost = "site";
 		window.vwOwner = "no";
 		window.vwFeedbackState = "";
@@ -342,7 +326,7 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		<script src="siteload.js"></script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":114162080,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":114230416,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -399,7 +383,6 @@ const engine = new Engine(GODOT_CONFIG);
 
 	if (missing.length !== 0) {
 		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			// There's a chance that installing the service worker would fix the issue
 			Promise.race([
 				navigator.serviceWorker.getRegistration().then((registration) => {
 					if (registration != null) {
@@ -407,7 +390,6 @@ const engine = new Engine(GODOT_CONFIG);
 					}
 					return registration;
 				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
 				new Promise((resolve) => {
 					setTimeout(() => resolve(), 2000);
 				}),
@@ -417,7 +399,6 @@ const engine = new Engine(GODOT_CONFIG);
 				window.location.reload();
 			});
 		} else {
-			// Display the message as usual
 			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
 			displayFailureNotice(missingMsg + missing.join('\n'));
 		}
