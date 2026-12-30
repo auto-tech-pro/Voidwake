@@ -85,12 +85,100 @@
 			}).catch(function () {});
 		} catch (e) { /* storage not allowed here */ }
 	}
+	let extraBase = null;
+	let extraStarted = false;
+	window.vwExtra = { state: 'idle', got: 0, total: 0 };
+	function xset(o) { for (const k in o) { window.vwExtra[k] = o[k]; } }
+	function xsleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+	function xread(r, onBytes) {
+		const reader = r.body.getReader();
+		const chunks = [];
+		let n = 0;
+		function pump() {
+			return reader.read().then(function (res) {
+				if (res.done) { return new Blob(chunks); }
+				chunks.push(res.value); n += res.value.length; onBytes(n);
+				return pump();
+			});
+		}
+		return pump();
+	}
+	function xget(url, i, counts, asText) {
+		let wait = 2000;
+		function attempt() {
+			counts[i] = 0;
+			return realFetch(url, { cache: 'no-store' }).then(function (r) {
+				if (!r.ok || !r.body) { throw new Error('HTTP ' + r.status); }
+				return xread(r, function (n) {
+					counts[i] = n;
+					xset({ state: 'loading', got: counts.reduce(function (a, b) { return a + b; }, 0) });
+				});
+			}).then(function (blob) {
+				return false ? blob.text().then(function (t) { return new Blob([b64ToBytes(t)]); }) : blob;
+			}).catch(function () {
+				counts[i] = 0;
+				xset({ state: 'retrying' });
+				return xsleep(wait).then(function () { wait = Math.min(wait * 2, 30000); return attempt(); });
+			});
+		}
+		return attempt();
+	}
+	function xlist(base) {
+		let wait = 2000;
+		function attempt() {
+			return realFetch(base + 'extra.pck.parts.txt', { cache: 'no-store' }).then(function (r) {
+				if (!r.ok) { throw new Error('HTTP ' + r.status); }
+				return r.text();
+			}).catch(function () {
+				xset({ state: 'retrying' });
+				return xsleep(wait).then(function () { wait = Math.min(wait * 2, 30000); return attempt(); });
+			});
+		}
+		return attempt();
+	}
+	window.vwExtraStart = function () {
+		if (extraStarted) { return; }
+		extraStarted = true;
+		const base = extraBase || location.href.split('?')[0].split('#')[0].replace(/[^\/]*$/, '');
+		xset({ state: 'loading' });
+		xlist(base).then(function (list) {
+			const lines = list.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 0; });
+			const ver = (lines.filter(function (x) { return x.indexOf('# v ') === 0; })[0] || '').slice(4);
+			const rows = lines.filter(function (x) { return x[0] !== '#'; }).map(function (x) { return x.split(/\s+/); });
+			const total = rows.reduce(function (a, x) { return a + Number(x[1] || 0); }, 0);
+			xset({ total: total, got: 0 });
+			const key = 'xpk-' + (ver || 'nover');
+			return (ver ? cacheGet(key) : Promise.resolve(null)).then(function (hit) {
+				if (hit) { xset({ got: total, cached: true }); return hit; }
+				const counts = rows.map(function () { return 0; });
+				return Promise.all(rows.map(function (x, i) { return xget(base + x[0], i, counts, false); })).then(function (blobs) {
+					const gz = new Blob(blobs);
+					if (ver) { cachePut(key, gz, 'xpk-'); }
+					return gz;
+				});
+			});
+		}).then(function (gz) {
+			xset({ state: 'unpacking' });
+			return gunzip(gz, 'application/octet-stream').arrayBuffer();
+		}).then(function (buf) {
+			const eng = (typeof engine !== 'undefined') ? engine : null;
+			if (!eng || !eng.copyToFS) { throw new Error('engine not ready'); }
+			eng.copyToFS('/vwx/extra.pck', buf);
+			xset({ state: 'ready', path: '/vwx/extra.pck', got: window.vwExtra.total });
+		}).catch(function (e) {
+			xset({ state: 'error', msg: String(e) });
+			extraStarted = false;
+			setTimeout(window.vwExtraStart, 15000);
+		});
+	};
+	window.vwExtraMounted = function () { xset({ state: 'mounted' }); };
 	window.fetch = function (input, init) {
 		const url = (typeof input === 'string') ? input : (input && input.url) || '';
 		const name = url.split('?')[0].split('/').pop();
 		const m = MAP[name];
 		if (!m) { return realFetch(input, init); }
 		const base = url.slice(0, url.lastIndexOf(name));
+		if (name === 'index.pck') { extraBase = base; }
 		if (m.parts) {
 			return realFetch(base + m.parts, { cache: 'no-store' }).then(function (r) { return r.text(); }).then(function (list) {
 				const lines = list.split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x.length > 0; });
