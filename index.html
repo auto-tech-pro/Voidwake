@@ -102,6 +102,9 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 	left: 60px; bottom: 10px; max-width: 360px; padding: 10px 12px; border-radius: 8px;
 	background: rgba(40,20,6,0.95); border: 1px solid #f0a030; font-size: 14px; text-align: left;
 }
+#vw-note a { display: inline-block; margin: 8px 0 4px; padding: 10px 14px; border-radius: 8px;
+	background: #2a1606; border: 1px solid #f0a030; color: #ffc070; font-weight: 600; text-decoration: none; }
+#vw-note .small { display: block; font-size: 12px; color: #d8c4a8; }
 #vw-snd {
 	position: fixed; left: 60px; bottom: 8px; z-index: 5; display: none;
 	height: 44px; padding: 0 14px; border-radius: 8px;
@@ -162,6 +165,41 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		clearTimeout(showNote.t);
 		showNote.t = setTimeout(() => { note.style.display = 'none'; }, 7000);
 	}
+	const PUBLIC_URL = 'https://auto-tech-pro.github.io/Voidwake/';
+	function offerFull() {
+		if (window.vwHost === 'site') {
+			showNote("This browser won't go full screen here. Turn the phone sideways to play.");
+			return;
+		}
+		note.textContent = '';
+		const t = document.createElement('div');
+		t.textContent = "Full screen doesn't work in this view.";
+		const a = document.createElement('a');
+		a.href = PUBLIC_URL;
+		a.target = '_blank';
+		a.rel = 'noopener';
+		a.textContent = 'Open the full-screen version';
+		const s2 = document.createElement('span');
+		s2.className = 'small';
+		s2.textContent = 'It opens in your browser and keeps its own save, separate from this one.';
+		note.append(t, a, s2);
+		note.style.display = 'block';
+		clearTimeout(showNote.t);
+		showNote.t = setTimeout(() => { note.style.display = 'none'; }, 15000);
+	}
+	window.vwOfferFull = offerFull;
+	(function () {
+		const el = document.documentElement;
+		const orig = el.requestFullscreen || el.webkitRequestFullscreen;
+		const wrapped = function (o) {
+			if (!orig) { offerFull(); return Promise.reject(new Error('no full screen here')); }
+			let p;
+			try { p = orig.call(el, o); } catch (e) { offerFull(); return Promise.reject(e); }
+			if (p && p.catch) { p.catch(() => offerFull()); }
+			return p;
+		};
+		try { el.requestFullscreen = wrapped; el.webkitRequestFullscreen = wrapped; } catch (e) { /* read-only here */ }
+	})();
 	function lockSideways() {
 		try {
 			if (screen.orientation && screen.orientation.lock) {
@@ -172,15 +210,10 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 	function goFull() {
 		const el = document.documentElement;
 		const req = el.requestFullscreen || el.webkitRequestFullscreen;
-		if (!req) {
-			showNote("This view can't go full screen. Turn the phone sideways, or open this page in your phone's own browser and tap this button again.");
-			return;
-		}
+		if (!req) { offerFull(); return; }
 		let p;
 		try { p = req.call(el, { navigationUI: 'hide' }); } catch (e) { p = Promise.reject(e); }
-		Promise.resolve(p).then(lockSideways).catch(() => {
-			showNote("This view won't allow full screen. Turn the phone sideways, or open this page in your phone's own browser and tap this button again.");
-		});
+		Promise.resolve(p).then(lockSideways).catch(() => {});   // the wrapper above shows the offer
 	}
 	function exitFull() {
 		const ex = document.exitFullscreen || document.webkitExitFullscreen;
@@ -326,7 +359,7 @@ html, body { width: 100%; height: 100%; height: 100dvh; }
 		<script src="siteload.js"></script>
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":114230416,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":114238528,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
